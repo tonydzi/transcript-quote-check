@@ -32,11 +32,11 @@ def test_fuzzy_quote_rejects_changed_amount(tmp_path):
     assert f'NOT IN TRANSCRIPT: "{quote}"' in result.stdout
 
 
-def test_fuzzy_quote_accepts_typo_with_unchanged_amount(tmp_path):
-    """Guard fuzzy matching for a spelling error when the amount stays the same."""
+def test_fuzzy_quote_points_to_typo_with_unchanged_amount(tmp_path):
+    """A spelling error is reported as SIMILAR with its place, and it is a finding."""
     result = run_quote(tmp_path, "We agreed to pay 100 euros for the delivry")
 
-    assert result.returncode == 0, result.stdout + result.stderr
+    assert result.returncode == 3, result.stdout + result.stderr
     assert "SIMILAR(" in result.stdout
     assert "[00:12] Speaker 2" in result.stdout
 
@@ -131,13 +131,13 @@ def test_quote_finds_amount_without_thousands_separator(tmp_path):
 
 
 def test_fuzzy_quote_rejects_typo_with_changed_decimal_amount(tmp_path):
-    """Allow the spelling typo alone and reject it when the decimal point also changes."""
+    """Report the spelling typo alone as SIMILAR and reject it when the decimal point also changes."""
     turn = "... we agreed to pay 1.5 euros for the part ..."
     control = run_quote_against_turn(
         tmp_path, turn, "we agreed to pay 1.5 euros for the prt"
     )
 
-    assert control.returncode == 0, control.stdout + control.stderr
+    assert control.returncode == 3, control.stdout + control.stderr
     assert "SIMILAR(" in control.stdout
 
     quote = "we agreed to pay 15 euros for the prt"

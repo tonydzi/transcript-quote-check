@@ -38,7 +38,7 @@ recording, their name said aloud, their own written message).
    ```
    - `FOUND [ts] Speaker N`: the phrase is in one speaker's turns. Listen to or read that place before you
      attribute it to a person.
-   - `SIMILAR(>=0.85)`: a close but not exact phrase. Copy the wording from the transcript or drop the quotation marks.
+   - `SIMILAR(>=0.85)`: a close but not exact phrase (exit 3; the meaning may be reversed). Copy the wording from the transcript or drop the quotation marks.
    - `SPLICED`: the phrase runs across two speakers. Nobody said it. Split it or drop it.
    - `NOT IN TRANSCRIPT`: find the real source (a chat message, an email) or drop the quotation marks.
 4. **Check the draft for attribution**. One non-empty line is one message:

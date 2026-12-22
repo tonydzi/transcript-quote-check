@@ -31,8 +31,8 @@ import re
 import sys
 
 # A fuzzy hit needs difflib.SequenceMatcher.ratio() >= this value between the normalized quote and a
-# window of the same number of words inside ONE turn. 0.85 tolerates a typo or a dropped filler word in a
-# sentence-length quote and rejects a quote with a swapped fact.
+# window of the same number of words inside ONE turn. A fuzzy hit is a FINDING that points to the closest
+# real words, never a pass: letters cannot tell a typo from an added "not" or a swapped name.
 FUZZY_THRESHOLD = 0.85
 # Quotes shorter than this many words are skipped: one or two words match almost any transcript.
 MIN_QUOTE_WORDS = 3
@@ -77,6 +77,7 @@ def norm(s):
     s = re.sub(r"(?<=\d)\.(?=\d)", "point", s)
     s = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", s)
     s = re.sub(r"[^\w\s']", " ", s)
+    s = re.sub(r"(?<!\w)'|'(?!\w)", " ", s)  # quote marks around words go, the apostrophe in "don't" stays
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -176,8 +177,9 @@ def cmd_quote(a):
     """quote: check every quotation from --notes and --text against the transcript.
 
     Prints one verdict line per checked quote and a summary line. Returns 0 when every checked quote sits
-    inside turns of one speaker label, 3 when any quote is spliced or missing, 2 when the transcript or
-    notes file is missing or the transcript has no parsable turns.
+    word for word inside turns of one speaker label, 3 when any quote is only similar, spliced or missing,
+    2 when the transcript or notes file is missing or the transcript has no parsable turns.
+    updated: 2026-12-22
     """
     if not a.notes and not a.text:
         print("CANNOT JUDGE: give --notes FILE or --text \"...\"")
@@ -212,10 +214,13 @@ def cmd_quote(a):
             bad += 1
             print("SPLICED [%s] %s: \"%s\"  -> split it by speaker; nobody said this as one phrase"
                   % (ts, " + ".join(spk), q))
+        elif st == "fuzzy":
+            bad += 1
+            print("SIMILAR(>=%.2f) [%s] %s: \"%s\"  -> not the exact words: copy them from the transcript or "
+                  "drop the quotation marks" % (FUZZY_THRESHOLD, ts, spk[0], q))
         else:
-            tag = "FOUND" if st == "found" else "SIMILAR(>=%.2f)" % FUZZY_THRESHOLD
-            print("%s [%s] %s: \"%s\"  (a speaker label is not a name: confirm who that speaker is)"
-                  % (tag, ts, spk[0], q))
+            print("FOUND [%s] %s: \"%s\"  (a speaker label is not a name: confirm who that speaker is)"
+                  % (ts, spk[0], q))
     print("quotes checked: %d, findings: %d" % (checked, bad))
     return 3 if bad else 0
 
