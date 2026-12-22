@@ -1,0 +1,15 @@
+{
+  "name": "transcript-quote-check",
+  "description": "Transcript quote check by Anton Dziatkovskii, packaged as a Claude Code plugin.",
+  "owner": {
+    "name": "Anton Dziatkovskii",
+    "url": "https://github.com/tonydzi"
+  },
+  "plugins": [
+    {
+      "name": "transcript-quote-check",
+      "source": "./",
+      "description": "Check every quotation and every 'you said' line against the call transcript before sending."
+    }
+  ]
+}

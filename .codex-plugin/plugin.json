@@ -1,0 +1,39 @@
+{
+  "name": "transcript-quote-check",
+  "version": "0.1.0",
+  "description": "Zero-token gate that stops an AI agent from putting words in someone's mouth after a call: checks every quotation against a diarized transcript (found, spliced across speakers, or missing) and makes every 'you said ...' line of a draft be confirmed. Python stdlib only, no network, no API keys.",
+  "author": {
+    "name": "Anton Dziatkovskii",
+    "url": "https://github.com/tonydzi"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/tonydzi/transcript-quote-check",
+  "homepage": "https://github.com/tonydzi/transcript-quote-check",
+  "keywords": [
+    "transcript",
+    "quotes",
+    "meeting-notes",
+    "follow-up",
+    "diarization",
+    "hallucination",
+    "verification",
+    "agent-skill"
+  ],
+  "skills": "./skills/",
+  "interface": {
+    "displayName": "Transcript Quote Check",
+    "shortDescription": "No invented quotes after a call",
+    "longDescription": "Zero-token gate that stops an AI agent from putting words in someone's mouth after a call: checks every quotation against a diarized transcript (found, spliced across speakers, or missing) and makes every 'you said ...' line of a draft be confirmed. Python stdlib only, no network, no API keys.",
+    "developerName": "Anton Dziatkovskii",
+    "category": "Productivity",
+    "capabilities": [
+      "Read"
+    ],
+    "composerIcon": "./assets/icon.png",
+    "logo": "./assets/icon.png",
+    "defaultPrompt": [
+      "Check every quotation in my meeting recap against the call transcript before I send it."
+    ],
+    "websiteURL": "https://github.com/tonydzi/transcript-quote-check"
+  }
+}
