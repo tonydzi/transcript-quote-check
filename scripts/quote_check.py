@@ -69,9 +69,13 @@ def norm(s):
     whitespace collapsed. Letters of any alphabet and digits are kept. A minus sign in front of a number
     is kept as the token prefix "minus" ("-100" and "−100" become "minus100"), so a quote that drops or
     adds the sign does not match. A hyphen between digits ("10-20", "2026-12-22") is not a sign.
+    A decimal point between digits becomes "point" ("1.5" -> "1point5"), so it cannot be confused with a
+    range "1-5"; a thousands comma between digits is dropped ("1,000" -> "1000").
     Input and output are str. updated: 2026-12-22"""
     s = s.lower().replace("’", "'")
     s = re.sub(r"(?<![\w.,])[-−](?=\d)", " minus", s)
+    s = re.sub(r"(?<=\d)\.(?=\d)", "point", s)
+    s = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", s)
     s = re.sub(r"[^\w\s']", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
@@ -151,7 +155,7 @@ def find_quote(q, rows):
                 # The quote sits inside longer words ("cat sat on" in "bobcat sat on"): the exact pass
                 # already refused it on word boundaries, so the fuzzy pass must not let it back in.
                 continue
-            if re.findall(r"(?:minus)?\d+", nq) != re.findall(r"(?:minus)?\d+", window):
+            if [t for t in nq.split() if re.search(r"\d", t)] != [t for t in window.split() if re.search(r"\d", t)]:
                 # Numbers must match exactly: "pay 100 euros" vs "pay 900 euros" is 0.96 similar and
                 # would pass as a near match, although the quote changes the fact. updated: 2026-12-22
                 continue
