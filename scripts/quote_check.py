@@ -66,8 +66,12 @@ NOT_SCRIPTS = {"node.js"}
 
 def norm(s):
     """Normalize text for matching: lower case, typographic apostrophe to ASCII, punctuation to spaces,
-    whitespace collapsed. Letters of any alphabet and digits are kept. Input and output are str."""
+    whitespace collapsed. Letters of any alphabet and digits are kept. A minus sign in front of a number
+    is kept as the token prefix "minus" ("-100" and "−100" become "minus100"), so a quote that drops or
+    adds the sign does not match. A hyphen between digits ("10-20", "2026-12-22") is not a sign.
+    Input and output are str. updated: 2026-12-22"""
     s = s.lower().replace("’", "'")
+    s = re.sub(r"(?<![\w.,])[-−](?=\d)", " minus", s)
     s = re.sub(r"[^\w\s']", " ", s)
     return re.sub(r"\s+", " ", s).strip()
 
@@ -147,6 +151,10 @@ def find_quote(q, rows):
                 # The quote sits inside longer words ("cat sat on" in "bobcat sat on"): the exact pass
                 # already refused it on word boundaries, so the fuzzy pass must not let it back in.
                 continue
+            if re.findall(r"(?:minus)?\d+", nq) != re.findall(r"(?:minus)?\d+", window):
+                # Numbers must match exactly: "pay 100 euros" vs "pay 900 euros" is 0.96 similar and
+                # would pass as a near match, although the quote changes the fact. updated: 2026-12-22
+                continue
             r = difflib.SequenceMatcher(None, nq, window).ratio()
             if r > best[0]:
                 best = (r, rows[i]["ts"], rows[i]["spk"])
@@ -224,6 +232,7 @@ def cmd_draft(a):
     for n, line in enumerate(lines, 1):
         if not ATTRIBUTION.search(line):
             continue
+        # --ok is matched as a lower-case substring of the line: the caller confirms a fragment, not a regex.
         if any(o in line.lower() for o in oks):
             print("CONFIRMED line %d: %s" % (n, line.strip()))
         else:
