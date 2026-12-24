@@ -71,8 +71,8 @@ _POINT = "\ue000"
 _FULLWIDTH = {c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}
 # One number as written: digits with inner points and commas ("1,000.5", "1.2,345", "10.01").
 _NUMBER = re.compile(r"\d[\d.,]*\d|\d")
-# Thousands commas in the right places only: "1,000", "12,345,678", "3,500.75".
-_THOUSANDS = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
+# Thousands commas in the right places only: "1,000", "12,345,678", "3,500.75"; "0,125" is a decimal.
+_THOUSANDS = re.compile(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
 # The numbers of a normalized text, with sign and decimal point, apart from letters glued to them.
 # An exponent belongs to its number: "1.5e2" is one number, not 1.5 and 2. updated: 2026-12-24
 _NUMERIC = re.compile(r"(?:minus)?(?:\d+(?:\.\d+)*|\.\d+)(?:e(?:minus)?\d+)?")
@@ -101,8 +101,8 @@ def norm(s):
     Input and output are str. updated: 2026-12-24"""
     s = s.replace(_POINT, " ").translate(_FULLWIDTH)
     s = s.lower().replace("’", "'")
-    # A no-break or thin space inside a number groups thousands like a comma: "1\u202f234" is "1,234".
-    s = re.sub(r"(?<=\d)[\u00a0\u202f\u2009](?=\d{3}(?!\d))", ",", s)
+    # A space of any width inside a number groups thousands like a comma: "1 234" is "1,234".
+    s = re.sub(r"(?<=\d)[ \u00a0\u202f\u2009](?=\d{3}(?!\d))", ",", s)
     # The sign of an exponent is part of the number: "1.5e-2" -> "1.5eminus2", "1.5e+2" -> "1.5e2". Only a
     # plain number may stand in front of the "e", so an identifier like "3f2e-41d4" is left alone.
     # Punctuation in front ("...1.5e-2", "offset,1.5e-2", "e.g.1.5e-2") never hides the sign. updated: 2026-12-24
