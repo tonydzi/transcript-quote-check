@@ -103,7 +103,8 @@ def norm(s):
     s = s.lower().replace("’", "'")
     # The sign of an exponent is part of the number: "1.5e-2" -> "1.5eminus2", "1.5e+2" -> "1.5e2". Only a
     # plain number may stand in front of the "e", so an identifier like "3f2e-41d4" is left alone.
-    s = re.sub(r"(?<![\w.,])(\.?\d[\d.,]*)e([-−+])(?=\d)",
+    # An ellipsis in front ("…1.5e-2", "...1.5e-2") does not hide the sign. updated: 2026-12-24
+    s = re.sub(r"(?<!\w)(?<!\w[.,])(\.?\d[\d.,]*)e([-−+])(?=\d)",
                lambda m: m.group(1) + ("e" if m.group(2) == "+" else "eminus"), s)
     # A leading decimal point (".5") is part of the number too, unless it ends a word or another number.
     # A comma before it only separates list items ("2,.5"). updated: 2026-12-24
