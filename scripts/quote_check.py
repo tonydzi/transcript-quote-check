@@ -101,8 +101,10 @@ def norm(s):
     Input and output are str. updated: 2026-12-24"""
     s = s.replace(_POINT, " ").translate(_FULLWIDTH)
     s = s.lower().replace("’", "'")
-    # A space of any width inside a number groups thousands like a comma: "1 234" is "1,234".
-    s = re.sub(r"(?<=\d)[ \u00a0\u202f\u2009](?=\d{3}(?!\d))", ",", s)
+    # A space of any width groups thousands like a comma: "1 234" is "1,234". Only in a number that stands alone,
+    # so the "2 500" of "1.5e-2 500" or of "1.2 500" stays two numbers.
+    s = re.sub(r"(?<!\w)(?<!\d[.,])(?<!e[-−+])[1-9]\d{0,2}(?:[ \u00a0\u202f\u2009]\d{3})+(?!\d)",
+               lambda m: re.sub(r"\D", ",", m.group(0)), s)
     # The sign of an exponent is part of the number: "1.5e-2" -> "1.5eminus2", "1.5e+2" -> "1.5e2". Only a
     # plain number may stand in front of the "e", so an identifier like "3f2e-41d4" is left alone.
     # Punctuation in front ("...1.5e-2", "offset,1.5e-2", "e.g.1.5e-2") never hides the sign. updated: 2026-12-24
