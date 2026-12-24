@@ -72,16 +72,18 @@ _NUMBER = re.compile(r"\d[\d.,]*\d|\d")
 # Thousands commas in the right places only: "1,000", "12,345,678", "3,500.75".
 _THOUSANDS = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
 # The numbers of a normalized text, with sign and decimal point, apart from letters glued to them.
-_NUMERIC = re.compile(r"(?:minus)?(?:\d+(?:\.\d+)*|\.\d+)")
+# An exponent belongs to its number: "1.5e2" is one number, not 1.5 and 2. updated: 2026-12-24
+_NUMERIC = re.compile(r"(?:minus)?(?:\d+(?:\.\d+)*|\.\d+)(?:e(?:minus)?\d+)?")
 
 
 def _number(m):
     """Normalize one number: drop well-formed thousands commas, shield every decimal point between digits.
 
     A comma that does not group thousands ("1.2,345") stays and later becomes a space, so two readings
-    are never merged into one number. updated: 2026-12-24"""
+    are never merged into one number. Digits behind a leading point (".1,234") are a fraction and have no
+    thousands. updated: 2026-12-24"""
     t = m.group(0)
-    if _THOUSANDS.fullmatch(t):
+    if _THOUSANDS.fullmatch(t) and m.string[m.start() - 1:m.start()] != _POINT:
         t = t.replace(",", "")
     return re.sub(r"(?<=\d)\.(?=\d)", _POINT, t)
 
@@ -96,19 +98,19 @@ def norm(s):
     the whole number "5", and no word of the text can stand in for it. A thousands comma is dropped only
     in a well-formed number ("1,000" -> "1000"; "1.2,345" stays two numbers).
     Input and output are str. updated: 2026-12-24"""
-    # A fraction sign glued to a number ("1½") is kept apart from it: folded as is, it would read "11/2".
-    s = re.sub(r"(?<=\d)(?=[¼-¾⅐-⅞])", " ", s.replace(_POINT, " "))
+    # A fraction sign glued to a digit ("1½", "²½") is kept apart from it: folded as is, it would read "11/2".
+    s = re.sub(r"(?=[¼-¾⅐-⅞])", " ", s.replace(_POINT, " "))
     s = unicodedata.normalize("NFKC", s)
     s = s.lower().replace("’", "'")
     # The sign of an exponent is part of the number: "1.5e-2" -> "1.5eminus2", "1.5e+2" -> "1.5e2". Only a
     # plain number may stand in front of the "e", so an identifier like "3f2e-41d4" is left alone.
-    s = re.sub(r"(?<![\w.,])(\.?\d[\d.,]*)e([-−+])(?=\d+(?!\w))",
+    s = re.sub(r"(?<![\w.,])(\.?\d[\d.,]*)e([-−+])(?=\d)",
                lambda m: m.group(1) + ("e" if m.group(2) == "+" else "eminus"), s)
     # A leading decimal point (".5") is part of the number too, unless it ends a word or another number.
     # A comma before it only separates list items ("2,.5"). updated: 2026-12-24
     # It is shielded before the sign rule, so "-.5" keeps both its sign and its point.
     s = re.sub(r"(?<![\w.])\.(?=\d)", _POINT, s)
-    s = re.sub(r"(?<![\w.,])[-−](?=[\d" + _POINT + r"])", " minus", s)
+    s = re.sub(r"(?<![\w.])[-−](?=[\d" + _POINT + r"])", " minus", s)
     s = _NUMBER.sub(_number, s)
     s = re.sub(r"[^\w\s'" + _POINT + r"]", " ", s)
     return re.sub(r"\s+", " ", s).replace(_POINT, ".").strip()
