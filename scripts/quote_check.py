@@ -29,6 +29,7 @@ import difflib
 import os
 import re
 import sys
+import unicodedata
 
 # A fuzzy hit needs difflib.SequenceMatcher.ratio() >= this value between the normalized quote and a
 # window of the same number of words inside ONE turn. 0.85 tolerates a typo or a dropped filler word in a
@@ -64,20 +65,45 @@ SCRIPT = re.compile(r"([\w./~$\\{}:-]*?([A-Za-z_][\w.-]*?\.(?:py|sh|js|mjs|rb|pl
 NOT_SCRIPTS = {"node.js"}
 
 
+# Stands for a decimal point while punctuation is stripped; a private-use character, so no real text holds it.
+_POINT = "\ue000"
+# One number as written: digits with inner points and commas ("1,000.5", "1.2,345", "10.01").
+_NUMBER = re.compile(r"\d[\d.,]*\d|\d")
+# Thousands commas in the right places only: "1,000", "12,345,678", "3,500.75".
+_THOUSANDS = re.compile(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?")
+# The numbers of a normalized text, with sign and decimal point, apart from letters glued to them.
+_NUMERIC = re.compile(r"(?:minus)?(?:\d+(?:\.\d+)*|\.\d+)")
+
+
+def _number(m):
+    """Normalize one number: drop well-formed thousands commas, shield every decimal point between digits.
+
+    A comma that does not group thousands ("1.2,345") stays and later becomes a space, so two readings
+    are never merged into one number. updated: 2026-12-24"""
+    t = m.group(0)
+    if _THOUSANDS.fullmatch(t):
+        t = t.replace(",", "")
+    return re.sub(r"(?<=\d)\.(?=\d)", _POINT, t)
+
+
 def norm(s):
-    """Normalize text for matching: lower case, typographic apostrophe to ASCII, punctuation to spaces,
-    whitespace collapsed. Letters of any alphabet and digits are kept. A minus sign in front of a number
-    is kept as the token prefix "minus" ("-100" and "−100" become "minus100"), so a quote that drops or
-    adds the sign does not match. A hyphen between digits ("10-20", "2026-12-22") is not a sign.
-    A decimal point between digits becomes "point" ("1.5" -> "1point5"), so it cannot be confused with a
-    range "1-5"; a thousands comma between digits is dropped ("1,000" -> "1000").
-    Input and output are str. updated: 2026-12-22"""
+    """Normalize text for matching: Unicode compatibility forms folded (fullwidth digits and points become
+    ASCII), lower case, typographic apostrophe to ASCII, punctuation to spaces, whitespace collapsed.
+    Letters of any alphabet and digits are kept. A minus sign in front of a number is kept as the token
+    prefix "minus" ("-100" and "−100" become "minus100"), so a quote that drops or adds the sign does not
+    match. A hyphen between digits ("10-20", "2026-12-22") is not a sign.
+    A decimal point stays a point ("1.5" -> "1.5", ".5" -> ".5"), so "1.5" is neither the range "1-5" nor
+    the whole number "5", and no word of the text can stand in for it. A thousands comma is dropped only
+    in a well-formed number ("1,000" -> "1000"; "1.2,345" stays two numbers).
+    Input and output are str. updated: 2026-12-24"""
+    s = unicodedata.normalize("NFKC", s).replace(_POINT, " ")
     s = s.lower().replace("’", "'")
     s = re.sub(r"(?<![\w.,])[-−](?=\d)", " minus", s)
-    s = re.sub(r"(?<=\d)\.(?=\d)", "point", s)
-    s = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", s)
-    s = re.sub(r"[^\w\s']", " ", s)
-    return re.sub(r"\s+", " ", s).strip()
+    s = _NUMBER.sub(_number, s)
+    # A leading decimal point (".5") is part of the number too, unless it ends a word or another number.
+    s = re.sub(r"(?<![\w.,])\.(?=\d)", _POINT, s)
+    s = re.sub(r"[^\w\s'" + _POINT + r"]", " ", s)
+    return re.sub(r"\s+", " ", s).replace(_POINT, ".").strip()
 
 
 def read_lines(path):
@@ -155,9 +181,11 @@ def find_quote(q, rows):
                 # The quote sits inside longer words ("cat sat on" in "bobcat sat on"): the exact pass
                 # already refused it on word boundaries, so the fuzzy pass must not let it back in.
                 continue
-            if [t for t in nq.split() if re.search(r"\d", t)] != [t for t in window.split() if re.search(r"\d", t)]:
+            if _NUMERIC.findall(nq) != _NUMERIC.findall(window):
                 # Numbers must match exactly: "pay 100 euros" vs "pay 900 euros" is 0.96 similar and
-                # would pass as a near match, although the quote changes the fact. updated: 2026-12-22
+                # would pass as a near match, although the quote changes the fact. Only the numbers are
+                # compared, so a typo in a unit glued to one ("1.5km" / "1.5mk") is still a near match.
+                # updated: 2026-12-24
                 continue
             r = difflib.SequenceMatcher(None, nq, window).ratio()
             if r > best[0]:
