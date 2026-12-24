@@ -29,7 +29,6 @@ import difflib
 import os
 import re
 import sys
-import unicodedata
 
 # A fuzzy hit needs difflib.SequenceMatcher.ratio() >= this value between the normalized quote and a
 # window of the same number of words inside ONE turn. 0.85 tolerates a typo or a dropped filler word in a
@@ -67,6 +66,9 @@ NOT_SCRIPTS = {"node.js"}
 
 # Stands for a decimal point while punctuation is stripped; a private-use character, so no real text holds it.
 _POINT = "\ue000"
+# Fullwidth forms of ASCII ("１．５") read as ASCII. Only these: folding every compatibility form (NFKC) turned
+# "10⁶" into "106" and "1½" into "11/2", so a quote of a different number was found. updated: 2026-12-24
+_FULLWIDTH = {c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}
 # One number as written: digits with inner points and commas ("1,000.5", "1.2,345", "10.01").
 _NUMBER = re.compile(r"\d[\d.,]*\d|\d")
 # Thousands commas in the right places only: "1,000", "12,345,678", "3,500.75".
@@ -89,18 +91,15 @@ def _number(m):
 
 
 def norm(s):
-    """Normalize text for matching: Unicode compatibility forms folded (fullwidth digits and points become
-    ASCII), lower case, typographic apostrophe to ASCII, punctuation to spaces, whitespace collapsed.
-    Letters of any alphabet and digits are kept. A minus sign in front of a number is kept as the token
+    """Normalize text for matching: fullwidth digits, points and letters become ASCII, lower case, typographic apostrophe to ASCII, punctuation to spaces, whitespace collapsed.
+    Letters of any alphabet and digits are kept, also "½" and "⁶", which never turn into plain digits. A minus sign in front of a number is kept as the token
     prefix "minus" ("-100" and "−100" become "minus100"), so a quote that drops or adds the sign does not
     match. A hyphen between digits ("10-20", "2026-12-22") is not a sign.
     A decimal point stays a point ("1.5" -> "1.5", ".5" -> ".5"), so "1.5" is neither the range "1-5" nor
     the whole number "5", and no word of the text can stand in for it. A thousands comma is dropped only
     in a well-formed number ("1,000" -> "1000"; "1.2,345" stays two numbers).
     Input and output are str. updated: 2026-12-24"""
-    # A fraction sign glued to a digit ("1½", "²½") is kept apart from it: folded as is, it would read "11/2".
-    s = re.sub(r"(?=[¼-¾⅐-⅞])", " ", s.replace(_POINT, " "))
-    s = unicodedata.normalize("NFKC", s)
+    s = s.replace(_POINT, " ").translate(_FULLWIDTH)
     s = s.lower().replace("’", "'")
     # The sign of an exponent is part of the number: "1.5e-2" -> "1.5eminus2", "1.5e+2" -> "1.5e2". Only a
     # plain number may stand in front of the "e", so an identifier like "3f2e-41d4" is left alone.
