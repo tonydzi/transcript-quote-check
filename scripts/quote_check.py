@@ -96,12 +96,15 @@ def norm(s):
     the whole number "5", and no word of the text can stand in for it. A thousands comma is dropped only
     in a well-formed number ("1,000" -> "1000"; "1.2,345" stays two numbers).
     Input and output are str. updated: 2026-12-24"""
-    s = unicodedata.normalize("NFKC", s).replace(_POINT, " ")
+    # A fraction sign glued to a number ("1½") is kept apart from it: folded as is, it would read "11/2".
+    s = re.sub(r"(?<=\d)(?=[¼-¾⅐-⅞])", " ", s.replace(_POINT, " "))
+    s = unicodedata.normalize("NFKC", s)
     s = s.lower().replace("’", "'")
-    s = re.sub(r"(?<![\w.,])[-−](?=\d)", " minus", s)
-    s = _NUMBER.sub(_number, s)
     # A leading decimal point (".5") is part of the number too, unless it ends a word or another number.
+    # It is shielded before the sign rule, so "-.5" keeps both its sign and its point.
     s = re.sub(r"(?<![\w.,])\.(?=\d)", _POINT, s)
+    s = re.sub(r"(?<![\w.,])[-−](?=[\d" + _POINT + r"])", " minus", s)
+    s = _NUMBER.sub(_number, s)
     s = re.sub(r"[^\w\s'" + _POINT + r"]", " ", s)
     return re.sub(r"\s+", " ", s).replace(_POINT, ".").strip()
 
