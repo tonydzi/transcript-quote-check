@@ -110,7 +110,8 @@ def norm(s):
     # A comma before it only separates list items ("2,.5"). updated: 2026-12-24
     # It is shielded before the sign rule, so "-.5" keeps both its sign and its point.
     s = re.sub(r"(?<![\w.])\.(?=\d)", _POINT, s)
-    s = re.sub(r"(?<![\w.])[-−](?=[\d" + _POINT + r"])", " minus", s)
+    # A dot blocks the minus only behind a word or number ("1.-5"); an ellipsis ("…-0.5") does not. updated: 2026-12-24
+    s = re.sub(r"(?<!\w)(?<!\w\.)[-−](?=[\d" + _POINT + r"])", " minus", s)
     s = _NUMBER.sub(_number, s)
     s = re.sub(r"[^\w\s'" + _POINT + r"]", " ", s)
     return re.sub(r"\s+", " ", s).replace(_POINT, ".").strip()
