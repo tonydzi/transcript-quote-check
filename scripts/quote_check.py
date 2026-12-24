@@ -101,6 +101,8 @@ def norm(s):
     Input and output are str. updated: 2026-12-24"""
     s = s.replace(_POINT, " ").translate(_FULLWIDTH)
     s = s.lower().replace("’", "'")
+    # A no-break or thin space inside a number groups thousands like a comma: "1\u202f234" is "1,234".
+    s = re.sub(r"(?<=\d)[\u00a0\u202f\u2009](?=\d{3}(?!\d))", ",", s)
     # The sign of an exponent is part of the number: "1.5e-2" -> "1.5eminus2", "1.5e+2" -> "1.5e2". Only a
     # plain number may stand in front of the "e", so an identifier like "3f2e-41d4" is left alone.
     # Punctuation in front ("...1.5e-2", "offset,1.5e-2", "e.g.1.5e-2") never hides the sign. updated: 2026-12-24
@@ -110,8 +112,8 @@ def norm(s):
     # A comma before it only separates list items ("2,.5"). updated: 2026-12-24
     # It is shielded before the sign rule, so "-.5" keeps both its sign and its point.
     s = re.sub(r"(?<![\w.])\.(?=\d)", _POINT, s)
-    # A dot blocks the minus only behind a word or number ("1.-5"); an ellipsis ("…-0.5") does not. updated: 2026-12-24
-    s = re.sub(r"(?<!\w)(?<!\w\.)[-−](?=[\d" + _POINT + r"])", " minus", s)
+    # A dot blocks the minus only behind a digit ("1.-5"); "…-0.5" and "e.g.-5" keep it. updated: 2026-12-24
+    s = re.sub(r"(?<!\w)(?<!\d\.)[-−](?=[\d" + _POINT + r"])", " minus", s)
     s = _NUMBER.sub(_number, s)
     s = re.sub(r"[^\w\s'" + _POINT + r"]", " ", s)
     return re.sub(r"\s+", " ", s).replace(_POINT, ".").strip()
