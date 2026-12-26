@@ -64,21 +64,63 @@ SCRIPT = re.compile(r"([\w./~$\\{}:-]*?([A-Za-z_][\w.-]*?\.(?:py|sh|js|mjs|rb|pl
 NOT_SCRIPTS = {"node.js"}
 
 
+# Stands for a decimal point while punctuation is stripped; a private-use character, so no real text holds it.
+_POINT = "\ue000"
+# Fullwidth forms of ASCII ("１．５") read as ASCII. Only these: folding every compatibility form (NFKC) turned
+# "10⁶" into "106" and "1½" into "11/2", so a quote of a different number was found. updated: 2026-12-24
+_FULLWIDTH = {c: c - 0xFEE0 for c in range(0xFF01, 0xFF5F)}
+# One number as written: digits with inner points and commas ("1,000.5", "1.2,345", "10.01").
+_NUMBER = re.compile(r"\d[\d.,]*\d|\d")
+# Thousands commas in the right places only: "1,000", "12,345,678", "3,500.75"; "0,125" is a decimal.
+_THOUSANDS = re.compile(r"[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?")
+# The numbers of a normalized text, with sign and decimal point, apart from letters glued to them.
+# An exponent belongs to its number: "1.5e2" is one number, not 1.5 and 2. updated: 2026-12-24
+_NUMERIC = re.compile(r"(?:minus)?(?:\d+(?:\.\d+)*|\.\d+)(?:e(?:minus)?\d+)?")
+
+
+def _number(m):
+    """Normalize one number: drop well-formed thousands commas, shield every decimal point between digits.
+
+    A comma that does not group thousands ("1.2,345") stays and later becomes a space, so two readings
+    are never merged into one number. Digits behind a leading point (".1,234") are a fraction and have no
+    thousands. updated: 2026-12-24"""
+    t = m.group(0)
+    if _THOUSANDS.fullmatch(t) and m.string[m.start() - 1:m.start()] != _POINT:
+        t = t.replace(",", "")
+    return re.sub(r"(?<=\d)\.(?=\d)", _POINT, t)
+
+
 def norm(s):
-    """Normalize text for matching: lower case, typographic apostrophe to ASCII, punctuation to spaces,
-    whitespace collapsed. Letters of any alphabet and digits are kept. A minus sign in front of a number
-    is kept as the token prefix "minus" ("-100" and "−100" become "minus100"), so a quote that drops or
-    adds the sign does not match. A hyphen between digits ("10-20", "2026-12-22") is not a sign.
-    A decimal point between digits becomes "point" ("1.5" -> "1point5"), so it cannot be confused with a
-    range "1-5"; a thousands comma between digits is dropped ("1,000" -> "1000").
-    Input and output are str. updated: 2026-12-22"""
+    """Normalize text for matching: fullwidth digits, points and letters become ASCII, lower case, typographic apostrophe to ASCII, punctuation to spaces, whitespace collapsed.
+    Letters of any alphabet and digits are kept, also "½" and "⁶", which never turn into plain digits. A minus sign in front of a number is kept as the token
+    prefix "minus" ("-100" and "−100" become "minus100"), so a quote that drops or adds the sign does not
+    match. A hyphen between digits ("10-20", "2026-12-22") is not a sign.
+    A decimal point stays a point ("1.5" -> "1.5", ".5" -> ".5"), so "1.5" is neither the range "1-5" nor
+    the whole number "5", and no word of the text can stand in for it. A thousands comma is dropped only
+    in a well-formed number ("1,000" -> "1000"; "1.2,345" stays two numbers).
+    Input and output are str. updated: 2026-12-24"""
+    s = s.replace(_POINT, " ").translate(_FULLWIDTH)
     s = s.lower().replace("’", "'")
-    s = re.sub(r"(?<![\w.,])[-−](?=\d)", " minus", s)
-    s = re.sub(r"(?<=\d)\.(?=\d)", "point", s)
-    s = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", s)
-    s = re.sub(r"[^\w\s']", " ", s)
+    # A no-break or thin space groups thousands like a comma. An ordinary space does not: "2 500ml bottles" are two
+    # bottles, and a missed quote is better than a wrong number confirmed. Only in a number that stands alone,
+    # so the "2 500" of "1.5e-2 500" or of "1.2 500" stays two numbers.
+    s = re.sub(r"(?<!\w)(?<!\d[.,])(?<!e[-−+])[1-9]\d{0,2}(?:[\u00a0\u202f\u2009]\d{3})+(?!\w)",
+               lambda m: re.sub(r"\D", ",", m.group(0)), s)
+    # The sign of an exponent is part of the number: "1.5e-2" -> "1.5eminus2", "1.5e+2" -> "1.5e2". Only a
+    # plain number may stand in front of the "e", so an identifier like "3f2e-41d4" is left alone.
+    # Punctuation in front ("...1.5e-2", "offset,1.5e-2", "e.g.1.5e-2") never hides the sign. updated: 2026-12-24
+    s = re.sub(r"(?<!\w)(\.?\d[\d.,]*)e([-−+])(?=\d)",
+               lambda m: m.group(1) + ("e" if m.group(2) == "+" else "eminus"), s)
+    # A leading decimal point (".5") is part of the number too, unless it ends a word or another number.
+    # A comma before it only separates list items ("2,.5"). updated: 2026-12-24
+    # It is shielded before the sign rule, so "-.5" keeps both its sign and its point.
+    s = re.sub(r"(?<![\w.])\.(?=\d)", _POINT, s)
+    # A dot blocks the minus only behind a digit ("1.-5"); "…-0.5" and "e.g.-5" keep it. updated: 2026-12-24
+    s = re.sub(r"(?<!\w)(?<!\d\.)[-−](?=[\d" + _POINT + r"])", " minus", s)
+    s = _NUMBER.sub(_number, s)
+    s = re.sub(r"[^\w\s'" + _POINT + r"]", " ", s)
     s = re.sub(r"(?<!\w)'|'(?!\w)", " ", s)  # quote marks around words go, the apostrophe in "don't" stays
-    return re.sub(r"\s+", " ", s).strip()
+    return re.sub(r"\s+", " ", s).replace(_POINT, ".").strip()
 
 
 def read_lines(path):
@@ -156,9 +198,11 @@ def find_quote(q, rows):
                 # The quote sits inside longer words ("cat sat on" in "bobcat sat on"): the exact pass
                 # already refused it on word boundaries, so the fuzzy pass must not let it back in.
                 continue
-            if [t for t in nq.split() if re.search(r"\d", t)] != [t for t in window.split() if re.search(r"\d", t)]:
+            if _NUMERIC.findall(nq) != _NUMERIC.findall(window):
                 # Numbers must match exactly: "pay 100 euros" vs "pay 900 euros" is 0.96 similar and
-                # would pass as a near match, although the quote changes the fact. updated: 2026-12-22
+                # would pass as a near match, although the quote changes the fact. Only the numbers are
+                # compared, so a typo in a unit glued to one ("1.5km" / "1.5mk") is still a near match.
+                # updated: 2026-12-24
                 continue
             r = difflib.SequenceMatcher(None, nq, window).ratio()
             if r > best[0]:

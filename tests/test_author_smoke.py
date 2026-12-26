@@ -14,7 +14,7 @@ FIX = os.path.join(ROOT, "tests", "fixtures")
 
 def run(*args, cwd=None):
     """Run the CLI with the current interpreter and return the CompletedProcess (text mode)."""
-    return subprocess.run([sys.executable, TOOL, *args], capture_output=True, text=True, cwd=cwd)
+    return subprocess.run([sys.executable, TOOL, *args], capture_output=True, encoding="utf-8", cwd=cwd)
 
 
 def test_readme_quickstart_bad_notes_exit_3():
