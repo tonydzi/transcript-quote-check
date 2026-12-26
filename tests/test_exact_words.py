@@ -42,7 +42,7 @@ def test_quote_words(tmp_path, transcript, quote, expected_code, expected_word):
     result = subprocess.run(
         [sys.executable, str(SCRIPT), "quote", "--transcript", str(source), "--text", quote],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
     )
     assert result.returncode == expected_code, result.stdout + result.stderr
     assert expected_word in result.stdout

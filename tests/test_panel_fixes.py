@@ -18,7 +18,7 @@ def run_quote(tmp_path, quote):
     return subprocess.run(
         [sys.executable, TOOL, "quote", "--transcript", str(transcript), "--text", quote],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         cwd=tmp_path,
     )
 
@@ -51,7 +51,7 @@ def run_quote_against_turn(tmp_path, turn, quote):
     return subprocess.run(
         [sys.executable, TOOL, "quote", "--transcript", str(transcript), "--text", quote],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
         cwd=tmp_path,
     )
 
