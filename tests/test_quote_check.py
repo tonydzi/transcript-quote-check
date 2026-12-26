@@ -175,7 +175,7 @@ def test_quote_cli_checks_notes_and_repeated_text(tmp_path, transcript):
         "bring the spare clps",
     )
 
-    assert result.returncode == 0
+    assert result.returncode == 3
     assert result.stdout.count("FOUND [") == 4
     assert "FOUND [00:05] Speaker 1" in result.stdout
     assert "FOUND [00:10] Speaker 1" in result.stdout

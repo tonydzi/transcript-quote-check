@@ -80,10 +80,10 @@ and every turn are normalized (lower case, punctuation removed) and matched on w
 1. Exact match inside one turn, then across 2 and 3 neighbouring turns. The speakers of the turns the quote really
    overlaps are collected. One speaker label: `FOUND [timestamp] Speaker`. Two or more: `SPLICED`.
 2. No exact match: a fuzzy pass with `difflib.SequenceMatcher` over each single turn. A ratio of `0.85` or
-   higher prints `SIMILAR(>=0.85)`. The threshold is the constant `FUZZY_THRESHOLD` in the script.
+   higher prints `SIMILAR(>=0.85)` with the place of the closest words. The threshold is the constant `FUZZY_THRESHOLD` in the script.
 3. Otherwise `NOT IN TRANSCRIPT`.
 
-`SPLICED` and `NOT IN TRANSCRIPT` give exit code 3. `FOUND` always reminds you that a speaker label is not a name.
+`SIMILAR`, `SPLICED` and `NOT IN TRANSCRIPT` give exit code 3: an added "not" is also "similar", so only exact words pass. `FOUND` always reminds you that a speaker label is not a name.
 
 **draft.** Lines that attribute something to the reader are found by patterns: "you said / asked / mentioned / told /
 wanted / promised / suggested / agreed ...", "as you said", "like you said", "your idea / question / point /

@@ -1,6 +1,6 @@
 {
   "name": "transcript-quote-check",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Zero-token gate that stops an AI agent from putting words in someone's mouth after a call: checks every quotation against a diarized transcript (found, spliced across speakers, or missing) and makes every 'you said ...' line of a draft be confirmed. Python stdlib only, no network, no API keys.",
   "author": {
     "name": "Anton Dziatkovskii",
